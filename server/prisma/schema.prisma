@@ -1,0 +1,97 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  passwordHash String
+  memberships  Membership[]
+  createdAt    DateTime     @default(now())
+}
+
+model Site {
+  id          String       @id @default(cuid())
+  name        String
+  memberships Membership[]
+  events      Event[]
+  reports     Report[]
+}
+
+model Membership {
+  id     String @id @default(cuid())
+  userId String
+  siteId String
+  role   String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, siteId])
+}
+
+model Event {
+  id            String   @id @default(cuid())
+  siteId        String
+  eventId       String
+  assetId       String
+  orderId       String
+  action        String
+  occurredAt    DateTime
+  receivedAt    DateTime
+  canonicalHash String
+  createdAt     DateTime @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, canonicalHash])
+  @@index([siteId, eventId])
+  @@index([siteId, occurredAt, receivedAt])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  siteId    String
+  userId    String
+  from      DateTime
+  asOf      DateTime
+  knownAt   DateTime
+  createdAt DateTime @default(now())
+  status    String   @default("BUILDING")
+
+  site   Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  assets ReportAsset[]
+  issues ReportIssue[]
+
+  @@index([siteId, id])
+}
+
+model ReportAsset {
+  id              String @id @default(cuid())
+  reportId        String
+  assetId         String
+  downtimeSeconds Int
+  openOrders      Json
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, assetId])
+  @@index([reportId, downtimeSeconds, assetId])
+}
+
+model ReportIssue {
+  id       String @id @default(cuid())
+  reportId String
+  eventId  String
+  reason   String
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, eventId])
+}
